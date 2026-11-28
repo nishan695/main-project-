@@ -1,10 +1,12 @@
-require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const prisma = require('./prisma'); // shared Prisma instance
 const authRouter = require('./auth/routes');
+const adminRouter = require('./admin/routes'); // NEW admin router
+const instructorRouter = require('./instructor/routes');
+const studentRouter = require('./student/routes');
 
 const app = express();
 app.use(cors());
@@ -27,7 +29,15 @@ app.get('/api/health', async (req, res) => {
 // Authentication routes
 app.use('/api/auth', authRouter);
 
+// ADMIN routes
+app.use('/api/admin', adminRouter); // <-- added
+
+// INSTRUCTOR & STUDENT routes
+app.use('/api/instructor', instructorRouter);
+app.use('/api/student', studentRouter);
+
 const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
 });
+

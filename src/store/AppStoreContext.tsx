@@ -1,3 +1,4 @@
+import { api } from '../services/api';
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type {
   AnnouncementScope,
@@ -30,8 +31,11 @@ interface AppStoreValue {
 
   // Auth
   signIn: (userId: string) => User | null;
+  backendSignIn: (email: string, password: string) => Promise<User | null>;
   signOut: () => void;
   resetDemoData: () => void;
+  
+  
 
   // Profile & Users
   updateProfile: (payload: {
@@ -274,11 +278,66 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     },
     [notify]
   );
+    const backendSignIn = useCallback(
+    async (email: string, password: string): Promise<User | null> => {
+      try {
+        await api.login(email, password);
+
+        const response = await api.me();
+        const backendUser = response.user;
+
+        const role = backendUser.role.toLowerCase() as UserRole;
+
+        const user: User = {
+          id: String(backendUser.id),
+          name: `${backendUser.firstName ?? ''} ${backendUser.lastName ?? ''}`.trim() || email,
+          email: backendUser.email,
+          role,
+          status: 'active',
+          avatarInitials: email.substring(0, 2).toUpperCase(),
+          notificationPrefs: {
+            enrollment: true,
+            assignment: true,
+            grade: true,
+            announcement: true,
+            session: true,
+          },
+          createdAt: new Date().toISOString(),
+        };
+
+        const newSession: AuthSession = {
+          userId: user.id,
+          role: user.role,
+          signedInAt: new Date().toISOString(),
+        };
+
+        setDb((previousDb) => ({
+          ...previousDb,
+          users: [
+            ...previousDb.users.filter((existing) => existing.id !== user.id),
+            user,
+          ],
+        }));
+
+        setSession(newSession);
+
+        notify(`Welcome ${user.name}!`, 'success');
+
+        return user;
+      } catch (err) {
+        api.clearToken();
+        notify(err instanceof Error ? err.message : 'Login failed.', 'error');
+        return null;
+      }
+    },
+    [notify]
+  );
 
   const signOut = useCallback(() => {
     lmsService.signOut();
+    api.clearToken();
     setSession(null);
-    notify('Signed out of demo session.', 'info');
+    notify('Signed out successfully.', 'info');
   }, [notify]);
 
   const resetDemoData = useCallback(() => {
@@ -718,6 +777,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       dismissToast,
       refresh,
       signIn,
+      backendSignIn,
       signOut,
       resetDemoData,
       updateProfile,
@@ -769,6 +829,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       dismissToast,
       refresh,
       signIn,
+      backendSignIn,
       signOut,
       resetDemoData,
       updateProfile,

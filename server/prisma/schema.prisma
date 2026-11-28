@@ -65,88 +65,104 @@ enum SubmissionStatus {
 
 /// A user of the system – can be a student, instructor, or admin.
 model User {
-  id               Int               @id @default(autoincrement())
-  email            String            @unique
-  passwordHash     String            // never store plain‑text passwords
-  firstName        String?
-  lastName         String?
-  role             Role
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  passwordHash String // never store plain‑text passwords
+  firstName    String?
+  lastName     String?
+  role         Role
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  isActive     Boolean  @default(true)
 
   // Relations
-  coursesTaught    Course[]          @relation("InstructorCourses")
-  enrollments      Enrollment[]
-  lessonProgress   LessonProgress[]
-  submissions      Submission[]
+  batchesInstructed Batch[]          @relation("InstructorBatches")
+  coursesTaught     Course[]         @relation("InstructorCourses")
+  enrollments       Enrollment[]
+  lessonProgress    LessonProgress[]
+  submissions       Submission[]
   gradedSubmissions Submission[]     @relation("Grader")
-  announcements    Announcement[]   @relation("Author")
-  notifications    Notification[]   @relation("Recipient")
+  announcements     Announcement[]   @relation("Author")
+  notifications     Notification[]   @relation("Recipient")
 }
 
 /// Academic course offering (single instructor for MVP).
 model Course {
-  id               Int               @id @default(autoincrement())
-  title            String
-  description      String?
-  code             String            @unique   // e.g. "CS101"
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?
+  code        String   @unique // e.g. "CS101"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  isActive    Boolean  @default(true)
+
+  // Required instructor reference
+  instructorId Int
+  instructor   User @relation("InstructorCourses", fields: [instructorId], references: [id])
 
   // Relations
-  instructorId     Int
-  instructor       User @relation("InstructorCourses", fields: [instructorId], references: [id], onDelete: Restrict)
-  batches          Batch[]
-  modules          Module[]
-  announcements    Announcement[]
-  resources        Resource[]
+  batches       Batch[]
+  modules       Module[]
+  resources     Resource[]
+  announcements Announcement[]
 }
 
 model Batch {
-  id               Int               @id @default(autoincrement())
-  name             String            // e.g. "Fall 2024"
-  startDate        DateTime
-  endDate          DateTime
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id        Int      @id @default(autoincrement())
+  name      String // e.g. "Fall 2024"
+  startDate DateTime
+  endDate   DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  isActive  Boolean  @default(true)
+
+  // Optional instructor reference (batch‑level instructor)
+  instructorId Int?
+  instructor   User? @relation("InstructorBatches", fields: [instructorId], references: [id], onDelete: SetNull)
+
+  // Required course reference
+  courseId Int
+  course   Course @relation(fields: [courseId], references: [id])
 
   // Relations
-  courseId         Int
-  course           Course @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  enrollments      Enrollment[]
-  schedules        Schedule[]
+  enrollments Enrollment[]
+  schedules   Schedule[]
 
   @@index([courseId])
 }
 
 model Enrollment {
-  id               Int               @id @default(autoincrement())
-  status           EnrollmentStatus  @default(PENDING)
-  enrolledAt       DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id         Int              @id @default(autoincrement())
+  status     EnrollmentStatus @default(PENDING)
+  enrolledAt DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  isActive   Boolean          @default(true)
 
   // Relations
-  studentId        Int
-  student          User @relation(fields: [studentId], references: [id], onDelete: Restrict)
-  batchId          Int
-  batch            Batch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  studentId Int
+  student   User  @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  batchId   Int
+  batch     Batch @relation(fields: [batchId], references: [id], onDelete: Restrict)
 
   @@unique([studentId, batchId])
   @@index([batchId])
 }
 
 model Module {
-  id               Int               @id @default(autoincrement())
-  title            String
-  description      String?
-  order            Int               // ordering inside its course
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?
+  order       Int // ordering inside its course
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  isActive    Boolean  @default(true)
+
+  // Required course reference
+  courseId Int
+  course   Course @relation(fields: [courseId], references: [id])
 
   // Relations
-  courseId         Int
-  course           Course @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  lessons          Lesson[]
+  lessons Lesson[]
 
   // Ordering constraint – a course cannot have duplicate module order values
   @@unique([courseId, order])
@@ -154,20 +170,21 @@ model Module {
 }
 
 model Lesson {
-  id               Int               @id @default(autoincrement())
-  title            String
-  content          String?           // rich text / markdown
-  order            Int               // ordering inside its module
-  videoUrl         String?
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id        Int      @id @default(autoincrement())
+  title     String
+  content   String? // rich text / markdown
+  order     Int // ordering inside its module
+  videoUrl  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  isActive  Boolean  @default(true)
 
   // Relations
-  moduleId         Int
-  module           Module @relation(fields: [moduleId], references: [id], onDelete: Restrict)
-  resources        Resource[]
-  assignments      Assignment[]
-  progresses       LessonProgress[]
+  moduleId    Int
+  module      Module           @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  resources   Resource[]
+  assignments Assignment[]
+  progresses  LessonProgress[]
 
   // Ordering constraint – a module cannot have duplicate lesson order values
   @@unique([moduleId, order])
@@ -175,134 +192,140 @@ model Lesson {
 }
 
 model LessonProgress {
-  id               Int               @id @default(autoincrement())
-  completedAt      DateTime?
-  viewedAt         DateTime?
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id          Int       @id @default(autoincrement())
+  completedAt DateTime?
+  viewedAt    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  isActive    Boolean   @default(true)
 
   // Relations
-  studentId        Int
-  student          User @relation(fields: [studentId], references: [id], onDelete: Restrict)
-  lessonId         Int
-  lesson           Lesson @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  studentId Int
+  student   User   @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  lessonId  Int
+  lesson    Lesson @relation(fields: [lessonId], references: [id], onDelete: Restrict)
 
   @@unique([studentId, lessonId])
   @@index([lessonId])
 }
 
 model Assignment {
-  id               Int               @id @default(autoincrement())
-  title            String
-  description      String?
-  dueDate          DateTime
-  maxScore         Int               // must be > 0
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?
+  dueDate     DateTime
+  maxScore    Int // must be > 0
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  isActive    Boolean  @default(true)
 
   // Relations
-  lessonId         Int
-  lesson           Lesson @relation(fields: [lessonId], references: [id], onDelete: Restrict)
-  submissions      Submission[]
+  lessonId    Int
+  lesson      Lesson       @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  submissions Submission[]
 
   @@index([lessonId])
 }
 
 model Submission {
-  id               Int               @id @default(autoincrement())
-  status           SubmissionStatus  @default(DRAFT)
-  submittedAt      DateTime?
-  githubUrl        String?
-  deployedUrl      String?
-  score            Int?              // validated in backend: 0 <= score <= assignment.maxScore
-  feedback         String?
-  gradedAt         DateTime?
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id          Int              @id @default(autoincrement())
+  status      SubmissionStatus @default(DRAFT)
+  submittedAt DateTime?
+  githubUrl   String?
+  deployedUrl String?
+  score       Int? // validated in backend: 0 <= score <= assignment.maxScore
+  feedback    String?
+  gradedAt    DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  isActive    Boolean          @default(true)
 
   // Relations
-  studentId        Int
-  student          User @relation(fields: [studentId], references: [id], onDelete: Restrict)
-  assignmentId     Int
-  assignment       Assignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
-  gradedById       Int?
-  gradedBy         User? @relation("Grader", fields: [gradedById], references: [id], onDelete: SetNull)
+  studentId    Int
+  student      User       @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  assignmentId Int
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  gradedById   Int?
+  gradedBy     User?      @relation("Grader", fields: [gradedById], references: [id], onDelete: SetNull)
 
   @@unique([studentId, assignmentId])
   @@index([assignmentId])
 }
 
 model Resource {
-  id               Int               @id @default(autoincrement())
-  type             ResourceType
-  title            String
-  url              String
-  description      String?
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id          Int          @id @default(autoincrement())
+  type        ResourceType
+  title       String
+  url         String
+  description String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  isActive    Boolean      @default(true)
 
   // Scalar foreign‑key fields (no @relation here)
-  courseId        Int?
-  lessonId        Int?
+  courseId Int?
+  lessonId Int?
 
   // Relation fields – @relation placed on the relation side
-  course          Course?  @relation(fields: [courseId], references: [id], onDelete: SetNull)
-  lesson          Lesson?  @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  lesson Lesson? @relation(fields: [lessonId], references: [id], onDelete: SetNull)
 
   @@index([courseId])
   @@index([lessonId])
 }
 
 model Announcement {
-  id               Int               @id @default(autoincrement())
-  title            String
-  body             String
-  expiresAt        DateTime?
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id        Int       @id @default(autoincrement())
+  title     String
+  body      String
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  isActive  Boolean   @default(true)
 
   // Author (required)
-  authorId         Int
-  author           User @relation("Author", fields: [authorId], references: [id], onDelete: Restrict)
+  authorId Int
+  author   User @relation("Author", fields: [authorId], references: [id], onDelete: Restrict)
 
   // Scalar foreign‑key field
-  courseId         Int?
+  courseId Int?
 
   // Relation field – @relation on the relation side
-  course           Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
 
   @@index([authorId])
   @@index([courseId])
 }
 
 model Schedule {
-  id               Int               @id @default(autoincrement())
-  title            String
-  description      String?
-  startTime        DateTime
-  endTime          DateTime
-  frequency        ScheduleFrequency @default(ONE_TIME)
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id          Int               @id @default(autoincrement())
+  title       String
+  description String?
+  startTime   DateTime
+  endTime     DateTime
+  frequency   ScheduleFrequency @default(ONE_TIME)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  isActive    Boolean           @default(true)
 
   // Relations
-  batchId          Int
-  batch            Batch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  batchId Int
+  batch   Batch @relation(fields: [batchId], references: [id], onDelete: Restrict)
 
   @@index([batchId])
 }
 
 model Notification {
-  id               Int               @id @default(autoincrement())
-  type             NotificationType
-  title            String
-  message          String
-  readAt           DateTime?        // null = unread
-  createdAt        DateTime          @default(now())
+  id        Int              @id @default(autoincrement())
+  type      NotificationType
+  title     String
+  message   String
+  readAt    DateTime? // null = unread
+  createdAt DateTime         @default(now())
 
   // Relations
-  recipientId      Int
-  recipient        User @relation("Recipient", fields: [recipientId], references: [id], onDelete: Restrict)
+  recipientId Int
+  recipient   User @relation("Recipient", fields: [recipientId], references: [id], onDelete: Restrict)
 
   @@index([recipientId, readAt])
 }
